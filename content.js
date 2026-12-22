@@ -172,7 +172,7 @@ window.SITE = {
   "skills": {
     "heading": "What I work with",
     "items": [
-      "Python | SQL | HTML & CSS | Microsoft Excel | Power BI | Data Analysis"
+      "Python | SQL | HTML & CSS | Microsoft Excel | Power BI | Data Analysis | Cyber security | AWS | Networking | Linux | DBMS | Firebase | Team Collaboration 8. Front-End Development | Problem Solving | Analytical Thinking"
     ],
     "education": {
       "degree": "Bachelor of Engineering – Computer Science and Engineering",
