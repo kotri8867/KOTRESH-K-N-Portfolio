@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control panel</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f4;--panel:#fff;--ink:#14181f;--muted:#5b6472;--line:#d9dde4;--accent:#2a5bd7;--accent-ink:#fff;--mark:#fff1c2;--ok:#1a7f45;--warn:#b25b00;--bad:#b42318;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0c0f14;--panel:#151a22;--ink:#eceff4;--muted:#9aa4b3;--line:#272e3a;--accent:#7ea4ff;--accent-ink:#0c0f14;--mark:#3a3316;--ok:#52c98a;--warn:#f0a14d;--bad:#ff7b72;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* top bar */
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.top h1{font:700 17px "IBM Plex Sans",sans-serif;margin:0 auto 0 0}
+.top h1 small{display:block;font:400 12px "IBM Plex Mono",monospace;color:var(--muted)}
+.chip{font:500 12px "IBM Plex Mono",monospace;padding:5px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.chip.ok{color:var(--ok);border-color:var(--ok)}.chip.warn{color:var(--warn);border-color:var(--warn)}
+.b{min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--panel);border-radius:6px;cursor:pointer;font-weight:500}
+.b:hover{border-color:var(--accent);color:var(--accent)}
+.b.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.b.primary:hover{filter:brightness(1.1);color:var(--accent-ink)}
+.b.small{min-height:34px;padding:0 10px;font-size:13px}
+.b.danger:hover{border-color:var(--bad);color:var(--bad)}
+.b[hidden]{display:none}
+
+/* layout */
+.main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(360px,500px) 1fr}
+.editor{overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.preview{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line)}
+.pv-bar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);font:500 12px "IBM Plex Mono",monospace;color:var(--muted)}
+.pv-wrap{flex:1;min-height:0;overflow:auto;display:flex;justify-content:center;padding:12px;background:var(--bg)}
+.pv-wrap iframe{width:100%;height:100%;border:1px solid var(--line);background:#fff;border-radius:8px;transition:width .2s}
+.pv-wrap.phone iframe{width:390px;max-width:100%}
+.only-narrow{display:none}
+@media (max-width:900px){
+  .main{grid-template-columns:1fr}
+  .preview{display:none;border-left:0}
+  body.show-preview .editor{display:none}
+  body.show-preview .preview{display:flex}
+  .only-narrow{display:inline-block}
+  .pv-bar .devices{display:none}
+}
+
+/* cards */
+details.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+details.card>summary{cursor:pointer;list-style:none;padding:14px 16px;font-weight:700;display:flex;justify-content:space-between;align-items:center;min-height:48px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:"+";font:500 20px "IBM Plex Mono",monospace;color:var(--muted)}
+details.card[open]>summary::after{content:"\2212"}
+details.card[open]>summary{border-bottom:1px solid var(--line)}
+.body{padding:16px;display:flex;flex-direction:column;gap:14px}
+.card.intro{padding:14px 16px;font-size:14px;color:var(--muted)}
+.card.intro b{color:var(--ink)}
+.field{display:flex;flex-direction:column;gap:5px}
+.field>label{font-weight:500;font-size:14px}
+.field input[type=text],.field textarea,.field select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:42px}
+.field textarea{resize:vertical;line-height:1.5}
+.field input.is-ph,.field textarea.is-ph{background:var(--mark)}
+.hint{margin:0;font-size:12.5px;color:var(--muted)}
+.check{display:flex;align-items:center;gap:10px;min-height:42px}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
+.range{display:flex;align-items:center;gap:12px}
+.range input{flex:1;accent-color:var(--accent);min-height:30px}
+.range output{font:500 13px "IBM Plex Mono",monospace;min-width:64px;text-align:right}
+.colors{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.colors input[type=color]{width:100%;height:44px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.sub{font:500 12px "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:6px 0 -4px}
+.item{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:12px;background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
+.item-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.item-btns{display:flex;gap:6px}
+.thumb{width:100%;max-width:220px;aspect-ratio:16/9;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;overflow:hidden;color:var(--muted);font-size:13px;background:var(--bg)}
+.thumb.sq{aspect-ratio:1;max-width:140px;border-radius:50%}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.orow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px}
+.orow input[type=text]{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-height:38px;width:100%}
+.orow input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.msg{font-size:13px;margin:0;color:var(--muted)}
+.banner{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--mark);color:#14181f;padding:10px 14px;border-radius:8px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;max-width:92vw;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+.err{padding:24px;max-width:560px;margin:40px auto}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script src="content.js"></script>
+</head>
+<body>
+
+<div class="top">
+  <h1>Control panel<small id="subtitle">for your portfolio website</small></h1>
+  <span class="chip" id="status">Loading</span>
+  <button class="b small only-narrow" id="pvToggle" type="button">Preview</button>
+  <button class="b small" id="connect" type="button" hidden>Connect folder</button>
+  <button class="b small" id="copy" type="button">Download copy</button>
+  <button class="b primary" id="save" type="button">Save changes</button>
+</div>
+
+<div class="main">
+  <div class="editor" id="editor"></div>
+  <div class="preview">
+    <div class="pv-bar"><span>Live preview</span><span class="devices" style="margin-left:auto;display:flex;gap:6px">
+      <button class="b small" type="button" id="dPc">Computer</button><button class="b small" type="button" id="dPhone">Phone</button></span></div>
+    <div class="pv-wrap" id="pvWrap"><iframe id="pv" src="index.html#preview" title="Live preview of your website"></iframe></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+  if (!window.SITE) {
+    document.body.innerHTML = '<div class="err"><h1>content.js not found</h1><p>Keep control-panel.html in the same folder as index.html and content.js, then open it again.</p></div>';
+    return;
+  }
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  function el(tag, props) {
+    var e = document.createElement(tag); props = props || {};
+    for (var k in props) {
+      if (k === 'class') e.className = props[k];
+      else if (k === 'text') e.textContent = props[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), props[k]);
+      else e.setAttribute(k, props[k]);
+    }
+    for (var i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c == null) continue; [].concat(c).forEach(function (n) { e.append(n); }); }
+    return e;
+  }
+  var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+  function getp(o, p) { return p.reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
+  function setp(o, p, v) { var a = o; for (var i = 0; i < p.length - 1; i++) a = a[p[i]]; a[p[p.length - 1]] = v; }
+
+  /* ---------- data ---------- */
+  var SAVED = clone(window.SITE);
+  var DEFSET = { highlightPlaceholders: true, showThemeSwitch: true, defaultTheme: 'auto', animations: true, sectionNumbers: true, showAvatar: true, avatarShape: 'circle', avatarSize: 200,
+    accent: '#2a5bd7', accentDark: '#7ea4ff', bg: '#f5f6f8', bgDark: '#0e1117', panel: '#ffffff', panelDark: '#161b24', ink: '#14181f', inkDark: '#eceff4',
+    headingFont: 'Bricolage Grotesque', bodyFont: 'IBM Plex Sans', labelFont: 'IBM Plex Mono', baseSize: 16, headingScale: 100, lineHeight: 1.65, spacing: 100, radius: 4, width: 1040, customCss: '' };
+  var BUILTIN = ['about', 'internship', 'projects', 'skills', 'achievements', 'contact'];
+  function normalize(s) {
+    s.settings = Object.assign({}, DEFSET, s.settings || {});
+    s.show = Object.assign({ about: true, internship: true, projects: true, skills: true, achievements: true, contact: true }, s.show || {});
+    s.labels = Object.assign({ about: 'About', internship: 'Internship', projects: 'Projects', skills: 'Skills', achievements: 'Achievements', contact: 'Contact' }, s.labels || {});
+    s.buttons = Object.assign({ projects: 'See my projects', resume: 'View resume', contact: 'Get in touch' }, s.buttons || {});
+    s.words = Object.assign({ now: 'Now', branch: 'Branch', city: 'Based in', looking: 'Looking for', learning: 'Currently learning:', education: 'Education', certificates: 'Certificates', awards: 'Achievements', email: 'Email', call: 'Call', linkedin: 'LinkedIn', github: 'GitHub', projectGithub: 'GitHub', projectLive: 'Live demo', projectNo: 'Project' }, s.words || {});
+    s.seo = Object.assign({ title: '', description: '' }, s.seo || {});
+    s.extras = s.extras || [];
+    s.order = (s.order || []).filter(function (k) { return BUILTIN.indexOf(k) > -1 || s.extras.some(function (x) { return x.id === k; }); });
+    BUILTIN.concat(s.extras.map(function (x) { return x.id; })).forEach(function (k) { if (s.order.indexOf(k) < 0) s.order.push(k); });
+    ['about', 'internship', 'projects', 'skills', 'achievements', 'contact'].forEach(function (k) { s[k] = s[k] || {}; });
+    s.about.paragraphs = s.about.paragraphs || []; s.internship.bullets = s.internship.bullets || []; s.internship.stats = s.internship.stats || [];
+    s.projects.items = s.projects.items || []; s.skills.items = s.skills.items || []; s.skills.education = s.skills.education || {};
+    s.achievements.certificates = s.achievements.certificates || []; s.achievements.awards = s.achievements.awards || [];
+    return s;
+  }
+  var S = normalize(clone(SAVED));
+  var baseline = '';
+  function serialize() {
+    return '/* KOTRESH KN portfolio content. Edit this with control-panel.html, or by hand.\n   Text inside [square brackets] is a placeholder and shows highlighted until you replace it. */\nwindow.SITE = ' + JSON.stringify(S, null, 2) + ';\n';
+  }
+  baseline = serialize();
+
+  /* ---------- status, toast ---------- */
+  var statusEl = $('#status'), toastEl = $('#toast'), toastT;
+  function setStatus(text, cls) { statusEl.textContent = text; statusEl.className = 'chip ' + (cls || ''); }
+  function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('on'); }, 3800); }
+  var dirty = false;
+
+  /* ---------- preview + draft ---------- */
+  var pv = $('#pv'), pvT, draftT;
+  function sendPreview() { try { pv.contentWindow.postMessage({ kn: 'preview', site: S }, '*'); } catch (e) {} }
+  pv.addEventListener('load', sendPreview);
+  function changed() {
+    dirty = serialize() !== baseline;
+    setStatus(dirty ? 'Unsaved changes' : 'All saved', dirty ? 'warn' : 'ok');
+    clearTimeout(pvT); pvT = setTimeout(sendPreview, 120);
+    clearTimeout(draftT); draftT = setTimeout(function () {
+      try { if (dirty) localStorage.setItem('kn-draft', JSON.stringify(S)); else localStorage.removeItem('kn-draft'); } catch (e) {}
+    }, 500);
+  }
+
+  /* ---------- form builders ---------- */
+  var uid = 0;
+  function toText(v, kind) {
+    if (kind === 'lines') return (v || []).join('\n');
+    if (kind === 'paras') return (v || []).join('\n\n');
+    if (kind === 'csv') return (v || []).join(', ');
+    return v == null ? '' : v;
+  }
+  function fromText(t, kind) {
+    if (kind === 'lines') return t.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (kind === 'paras') return t.split(/\n\s*\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (kind === 'csv') return t.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    return t;
+  }
+  function wrapField(label, control, hint, id) {
+    return el('div', { class: 'field' }, el('label', { 'for': id, text: label }), control, hint ? el('p', { class: 'hint', text: hint }) : null);
+  }
+  function phClass(inp) { inp.classList.toggle('is-ph', /^\[[\s\S]*\]$/.test(inp.value.trim())); }
+  function field(label, path, o) {
+    o = o || {};
+    var id = 'f' + (++uid), kind = o.list;
+    var inp = (o.area || kind) ? el('textarea', { id: id, rows: o.rows || 3 }) : el('input', { id: id, type: 'text' });
+    if (o.datalist) inp.setAttribute('list', o.datalist);
+    inp.value = toText(getp(S, path), kind); phClass(inp);
+    inp.addEventListener('input', function () { setp(S, path, fromText(inp.value, kind)); phClass(inp); changed(); });
+    return wrapField(label, inp, o.hint, id);
+  }
+  function check(label, path, hint) {
+    var id = 'f' + (++uid);
+    var inp = el('input', { id: id, type: 'checkbox' }); inp.checked = !!getp(S, path);
+    inp.addEventListener('change', function () { setp(S, path, inp.checked); changed(); });
+    return el('div', { class: 'field' }, el('label', { 'class': 'check', 'for': id }, inp, el('span', { text: label })), hint ? el('p', { class: 'hint', text: hint }) : null);
+  }
+  function select(label, path, opts, hint) {
+    var id = 'f' + (++uid), sel = el('select', { id: id });
+    opts.forEach(function (o) { sel.append(el('option', { value: o[0], text: o[1] })); });
+    sel.value = getp(S, path); sel.addEventListener('change', function () { setp(S, path, sel.value); changed(); });
+    return wrapField(label, sel, hint, id);
+  }
+  function slider(label, path, min, max, step, unit, hint) {
+    var id = 'f' + (++uid), inp = el('input', { id: id, type: 'range', min: min, max: max, step: step });
+    var out = el('output', { 'for': id });
+    function show() { out.textContent = inp.value + (unit || ''); }
+    inp.value = getp(S, path); show();
+    inp.addEventListener('input', function () { setp(S, path, Number(inp.value)); show(); changed(); });
+    return wrapField(label, el('div', { class: 'range' }, inp, out), hint, id);
+  }
+  function color(label, path) {
+    var id = 'f' + (++uid), inp = el('input', { id: id, type: 'color' });
+    inp.value = getp(S, path);
+    inp.addEventListener('input', function () { setp(S, path, inp.value); changed(); });
+    return wrapField(label, inp, null, id);
+  }
+  function button(text, fn, cls) { return el('button', { type: 'button', class: 'b small ' + (cls || ''), text: text, onclick: fn }); }
+  function sub(t) { return el('p', { class: 'sub', text: t }); }
+
+  /* images */
+  function loadImg(file) {
+    return new Promise(function (res, rej) {
+      var u = URL.createObjectURL(file), i = new Image();
+      i.onload = function () { URL.revokeObjectURL(u); res(i); }; i.onerror = rej; i.src = u;
+    });
+  }
+  async function toData(file, o) {
+    var i = await loadImg(file), sw = i.width, sh = i.height, sx = 0, sy = 0, dw, dh;
+    if (o.square) { var s = Math.min(sw, sh); sx = (sw - s) / 2; sy = (sh - s) / 2; sw = sh = s; dw = dh = Math.min(o.max, s); }
+    else { var k = Math.min(1, o.max / sw); dw = Math.round(sw * k); dh = Math.round(sh * k); }
+    var c = document.createElement('canvas'); c.width = dw; c.height = dh;
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, dw, dh);
+    x.drawImage(i, sx, sy, sw, sh, 0, 0, dw, dh);
+    return c.toDataURL('image/jpeg', o.q);
+  }
+  function imageField(label, path, o) {
+    var id = 'f' + (++uid), thumb = el('div', { class: 'thumb' + (o.square ? ' sq' : '') });
+    var file = el('input', { type: 'file', accept: 'image/*', id: id, hidden: '' });
+    var pick = button('Choose image', function () { file.click(); }), rm = button('Remove', function () { setp(S, path, ''); draw(); changed(); }, 'danger');
+    function draw() {
+      var v = getp(S, path); thumb.replaceChildren();
+      if (v) thumb.append(el('img', { src: v, alt: '' })); else thumb.append(el('span', { text: 'No image' }));
+      rm.hidden = !v; pick.textContent = v ? 'Change image' : 'Choose image';
+    }
+    file.addEventListener('change', async function () {
+      var f = file.files[0]; if (!f) return;
+      try { setp(S, path, await toData(f, o)); draw(); changed(); }
+      catch (e) { toast('Could not read that image. Please use a JPG or PNG.'); }
+      file.value = '';
+    });
+    draw();
+    return el('div', { class: 'field' }, el('label', { text: label }), thumb, el('div', { class: 'btnrow' }, pick, rm, file), o.hint ? el('p', { class: 'hint', text: o.hint }) : null);
+  }
+
+  /* repeaters (lists you can add to, remove from and reorder) */
+  function repeater(path, o) {
+    var box = el('div', { style: 'display:flex;flex-direction:column;gap:12px' });
+    function draw() {
+      box.replaceChildren();
+      var arr = getp(S, path);
+      arr.forEach(function (item, i) {
+        function move(d) { var j = i + d; if (j < 0 || j >= arr.length) return; var t = arr[i]; arr[i] = arr[j]; arr[j] = t; draw(); changed(); }
+        var head = el('div', { class: 'item-head' }, el('strong', { text: o.name + ' ' + (i + 1) }),
+          el('span', { class: 'item-btns' },
+            button('Up', function () { move(-1); }), button('Down', function () { move(1); }),
+            button('Remove', function () {
+              if (!confirm('Remove ' + o.name.toLowerCase() + ' ' + (i + 1) + '?')) return;
+              arr.splice(i, 1); if (o.onRemove) o.onRemove(item); draw(); changed();
+            }, 'danger')));
+        box.append(el('div', { class: 'item' }, head, o.render(path.concat([i]), item)));
+      });
+      box.append(button('+ ' + o.add, function () {
+        var it = o.blank(); arr.push(it); if (o.onAdd) o.onAdd(it); draw(); changed();
+      }, 'primary'));
+    }
+    draw();
+    return box;
+  }
+
+  function card(title, open) {
+    var body = el('div', { class: 'body' });
+    var d = el('details', { class: 'card' }, el('summary', { text: title }), body);
+    if (open) d.open = true;
+    for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (n) { if (n) body.append(n); });
+    return d;
+  }
+
+  /* ---------- section order list ---------- */
+  var orderBox = el('div', { style: 'display:flex;flex-direction:column;gap:8px' });
+  function drawOrder() {
+    orderBox.replaceChildren();
+    S.order.forEach(function (k, i) {
+      var x = S.extras.filter(function (e) { return e.id === k; })[0];
+      var cb = el('input', { type: 'checkbox', 'aria-label': 'Show this section' });
+      var tx = el('input', { type: 'text', 'aria-label': 'Section name' });
+      if (x) { cb.checked = x.show !== false; tx.value = x.label || x.title || ''; }
+      else { cb.checked = S.show[k] !== false; tx.value = S.labels[k] || ''; }
+      cb.addEventListener('change', function () { if (x) x.show = cb.checked; else S.show[k] = cb.checked; changed(); });
+      tx.addEventListener('input', function () { if (x) x.label = tx.value; else S.labels[k] = tx.value; changed(); });
+      function move(d) { var j = i + d; if (j < 0 || j >= S.order.length) return; var t = S.order[i]; S.order[i] = S.order[j]; S.order[j] = t; drawOrder(); changed(); }
+      orderBox.append(el('div', { class: 'orow' }, cb, tx, el('span', { class: 'item-btns' }, button('Up', function () { move(-1); }), button('Down', function () { move(1); }))));
+    });
+  }
+
+  /* ---------- build the whole form ---------- */
+  var FONTS = ['Bricolage Grotesque', 'IBM Plex Sans', 'IBM Plex Mono', 'Inter', 'Poppins', 'Montserrat', 'Playfair Display', 'Merriweather', 'Lora', 'DM Serif Display', 'Space Grotesk', 'Roboto', 'Open Sans', 'Nunito', 'Raleway', 'Manrope', 'Sora', 'Work Sans', 'Fraunces', 'JetBrains Mono', 'DM Sans', 'Source Serif 4', 'Outfit', 'Jost', 'Arvo', 'Oswald', 'System default'];
+
+  function buildForm() {
+    var ed = $('#editor'); ed.replaceChildren(); uid = 0;
+    var dl = el('datalist', { id: 'fontlist' }); FONTS.forEach(function (f) { dl.append(el('option', { value: f })); });
+
+    ed.append(el('div', { class: 'card intro' }, el('div', {}, el('b', { text: 'How this works. ' }),
+      'Change anything below and the preview updates at once. Press Save changes when you are happy. ',
+      'Text in [square brackets] is a placeholder and shows in yellow: replace it and remove the brackets.')));
+
+    ed.append(card('Name, photo and top of page', true,
+      field('Your name', ['name'], { hint: 'Shown in the big heading, the top-left logo and the footer.' }),
+      field('Initials (shown when there is no photo)', ['initials']),
+      imageField('Your photo', ['photo'], { square: true, max: 560, q: 0.88, hint: 'A clear photo of your face works best. It is cropped to a square and made small so the page stays fast.' }),
+      field('Status line above your name', ['status']),
+      field('Intro sentence', ['tagline'], { area: true, rows: 3 }),
+      field('Small line under the intro', ['hire']),
+      field('Resume link', ['resume'], { hint: 'Paste a Google Drive share link (set to "Anyone with the link"), or type resume.pdf if you keep the file in this folder. Clear it to hide the button.' }),
+      field('Footer text', ['footer'], { hint: '{year} is replaced with the current year.' })));
+
+    ed.append(card('About', false,
+      field('Heading', ['about', 'heading']),
+      field('Paragraphs', ['about', 'paragraphs'], { list: 'paras', rows: 7, hint: 'Leave a blank line between paragraphs.' }),
+      field('Now (box 1)', ['about', 'now']), field('Branch (box 2)', ['about', 'branch']),
+      field('City (box 3)', ['about', 'city']), field('Looking for (box 4)', ['about', 'lookingFor']),
+      field('Currently learning', ['about', 'learning'], { hint: 'Clear it to hide the line.' })));
+
+    ed.append(card('Internship', false,
+      field('Heading', ['internship', 'heading'], { hint: 'When it ends, change this to something like "My internship".' }),
+      field('Role title', ['internship', 'role']), field('Company', ['internship', 'company']), field('Dates', ['internship', 'dates']),
+      field('What you did (one per line)', ['internship', 'bullets'], { list: 'lines', rows: 5 }),
+      sub('Numbers'),
+      repeater(['internship', 'stats'], { name: 'Number', add: 'Add a number', blank: function () { return { value: '[00]', label: '[What it measures]' }; },
+        render: function (b) { return el('div', { style: 'display:flex;flex-direction:column;gap:12px' }, field('Number', b.concat('value')), field('What it means', b.concat('label'))); } })));
+
+    ed.append(card('Projects', false,
+      field('Heading', ['projects', 'heading']),
+      repeater(['projects', 'items'], {
+        name: 'Project', add: 'Add a project',
+        blank: function () { return { title: '[Project title]', summary: '[One or two lines about it.]', result: '', tags: [], github: '', live: '', image: '' }; },
+        render: function (b) {
+          return el('div', { style: 'display:flex;flex-direction:column;gap:12px' },
+            field('Title', b.concat('title')), field('What it is', b.concat('summary'), { area: true, rows: 3 }),
+            field('Result or outcome', b.concat('result'), { hint: 'One number or result stands out to recruiters.' }),
+            field('Tools used (separate with commas)', b.concat('tags'), { list: 'csv' }),
+            field('GitHub link', b.concat('github'), { hint: 'Clear it to hide the link.' }), field('Live demo link', b.concat('live')),
+            imageField('Screenshot', b.concat('image'), { max: 960, q: 0.82 }));
+        } })));
+
+    ed.append(card('Skills and education', false,
+      field('Heading', ['skills', 'heading']),
+      field('Skills (separate with commas)', ['skills', 'items'], { list: 'csv', rows: 3 }),
+      sub('Education'),
+      field('Degree and branch', ['skills', 'education', 'degree']), field('College or university', ['skills', 'education', 'college']),
+      field('Year', ['skills', 'education', 'when'])));
+
+    ed.append(card('Certificates and achievements', false,
+      field('Heading', ['achievements', 'heading']),
+      field('Certificates (one per line)', ['achievements', 'certificates'], { list: 'lines', rows: 4 }),
+      field('Achievements (one per line)', ['achievements', 'awards'], { list: 'lines', rows: 4 })));
+
+    ed.append(card('Contact', false,
+      field('Heading', ['contact', 'heading']), field('Short message', ['contact', 'intro'], { area: true, rows: 3 }),
+      field('Email', ['contact', 'email'], { hint: 'Clear a field to hide its button.' }), field('Phone', ['contact', 'phone']),
+      field('LinkedIn', ['contact', 'linkedin']), field('GitHub', ['contact', 'github'])));
+
+    ed.append(card('Extra sections', false,
+      el('p', { class: 'msg', text: 'Add your own sections, such as Volunteering, Hobbies or Languages.' }),
+      repeater(['extras'], { name: 'Section', add: 'Add a section',
+        blank: function () { return { id: 'x' + Date.now().toString(36), label: 'New section', title: 'New section', text: '', show: true }; },
+        onAdd: function (it) { S.order.push(it.id); drawOrder(); },
+        onRemove: function (it) { S.order = S.order.filter(function (k) { return k !== it.id; }); drawOrder(); },
+        render: function (b) { return el('div', { style: 'display:flex;flex-direction:column;gap:12px' },
+          field('Menu name', b.concat('label')), field('Heading', b.concat('title')), field('Text', b.concat('text'), { area: true, rows: 5, hint: 'Leave a blank line between paragraphs.' })); } })));
+
+    drawOrder();
+    ed.append(card('Sections: show, hide, rename, reorder', false,
+      el('p', { class: 'msg', text: 'Tick to show a section. Rename it in the box. Use Up and Down to change the order.' }), orderBox,
+      sub('Hero buttons'),
+      field('Projects button', ['buttons', 'projects']), field('Resume button', ['buttons', 'resume']), field('Contact button', ['buttons', 'contact'])));
+
+    ed.append(card('Small words and labels', false,
+      el('p', { class: 'msg', text: 'The little labels used around the page.' }),
+      field('About box labels: first', ['words', 'now']), field('second', ['words', 'branch']), field('third', ['words', 'city']), field('fourth', ['words', 'looking']),
+      field('"Currently learning" label', ['words', 'learning']), field('Education label', ['words', 'education']),
+      field('Certificates label', ['words', 'certificates']), field('Achievements label', ['words', 'awards']),
+      field('Project word (above each title)', ['words', 'projectNo']), field('Project GitHub link text', ['words', 'projectGithub']), field('Project live link text', ['words', 'projectLive']),
+      field('Contact: email label', ['words', 'email']), field('Contact: call label', ['words', 'call']),
+      field('Contact: LinkedIn label', ['words', 'linkedin']), field('Contact: GitHub label', ['words', 'github'])));
+
+    ed.append(card('Fonts and text size', false, dl,
+      el('p', { class: 'msg', text: 'Pick a font from the list, or type any font name from fonts.google.com. Choose "System default" for no download.' }),
+      field('Heading font', ['settings', 'headingFont'], { datalist: 'fontlist' }),
+      field('Body font', ['settings', 'bodyFont'], { datalist: 'fontlist' }),
+      field('Small label font (menu, buttons, tags)', ['settings', 'labelFont'], { datalist: 'fontlist' }),
+      slider('Text size', ['settings', 'baseSize'], 13, 22, 1, ' px'),
+      slider('Heading size', ['settings', 'headingScale'], 70, 150, 5, ' %'),
+      slider('Line spacing', ['settings', 'lineHeight'], 1.3, 2, 0.05, '')));
+
+    ed.append(card('Colors', false,
+      sub('Light theme'),
+      el('div', { class: 'colors' }, color('Accent', ['settings', 'accent']), color('Background', ['settings', 'bg']), color('Cards', ['settings', 'panel']), color('Text', ['settings', 'ink'])),
+      sub('Dark theme'),
+      el('div', { class: 'colors' }, color('Accent', ['settings', 'accentDark']), color('Background', ['settings', 'bgDark']), color('Cards', ['settings', 'panelDark']), color('Text', ['settings', 'inkDark'])),
+      el('p', { class: 'hint', text: 'Keep text and background far apart in brightness so it stays easy to read.' })));
+
+    ed.append(card('Layout and behavior', false,
+      slider('Page width', ['settings', 'width'], 760, 1400, 20, ' px'),
+      slider('Space between sections', ['settings', 'spacing'], 50, 160, 5, ' %'),
+      slider('Rounded corners', ['settings', 'radius'], 0, 24, 1, ' px'),
+      select('Photo shape', ['settings', 'avatarShape'], [['circle', 'Circle'], ['rounded', 'Rounded square'], ['square', 'Square']]),
+      slider('Photo size', ['settings', 'avatarSize'], 100, 320, 10, ' px'),
+      check('Show the photo circle', ['settings', 'showAvatar']),
+      check('Number the sections (01, 02, ...)', ['settings', 'sectionNumbers']),
+      check('Soft fade-in and hover lift', ['settings', 'animations'], 'Turn off for a completely still page.'),
+      check('Show the light/dark switch', ['settings', 'showThemeSwitch']),
+      select('Theme when someone first opens it', ['settings', 'defaultTheme'], [['auto', 'Match their device'], ['light', 'Light'], ['dark', 'Dark']]),
+      check('Highlight placeholder text in yellow', ['settings', 'highlightPlaceholders'], 'Switch this off when your site is finished.')));
+
+    ed.append(card('Page title and link preview', false,
+      field('Browser tab title', ['seo', 'title']),
+      field('Description (search results and shared links)', ['seo', 'description'], { area: true, rows: 3 })));
+
+    ed.append(card('Advanced: your own CSS', false,
+      el('p', { class: 'msg', text: 'For anyone who knows CSS. It is added last, so it can change anything on the page.' }),
+      field('Custom CSS', ['settings', 'customCss'], { area: true, rows: 7 })));
+
+    ed.append(card('Backup and reset', false,
+      el('p', { class: 'msg', text: 'Download copy saves a backup of content.js to your Downloads. Discard changes goes back to the last saved version.' }),
+      el('div', { class: 'btnrow' }, button('Download copy', downloadCopy), button('Discard unsaved changes', discard, 'danger'))));
+  }
+
+  /* ---------- saving ---------- */
+  var dirHandle = null, hasFS = typeof window.showDirectoryPicker === 'function';
+  var idb = {
+    open: function () { return new Promise(function (res, rej) { var r = indexedDB.open('kn-panel', 1); r.onupgradeneeded = function () { r.result.createObjectStore('h'); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); },
+    get: function (k) { return this.open().then(function (d) { return new Promise(function (res, rej) { var q = d.transaction('h').objectStore('h').get(k); q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; }); }); },
+    set: function (k, v) { return this.open().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction('h', 'readwrite'); t.objectStore('h').put(v, k); t.oncomplete = res; t.onerror = function () { rej(t.error); }; }); }); }
+  };
+  function download(text) {
+    var a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/javascript' })), download: 'content.js' });
+    document.body.append(a); a.click(); a.remove();
+  }
+  function downloadCopy() { download(serialize()); toast('Downloaded a copy of content.js'); }
+  var connectBtn = $('#connect');
+  function paintConnect() { connectBtn.hidden = !hasFS; connectBtn.textContent = dirHandle ? 'Folder: ' + dirHandle.name : 'Connect folder'; }
+  async function connect() {
+    try {
+      var h = await window.showDirectoryPicker({ mode: 'readwrite' });
+      try { await h.getFileHandle('index.html'); } catch (e) { toast('That folder has no index.html. Choose your portfolio folder.'); return; }
+      dirHandle = h; try { await idb.set('dir', h); } catch (e) {}
+      paintConnect(); toast('Connected. Save changes now writes straight into this folder.');
+    } catch (e) { /* cancelled */ }
+  }
+  async function save() {
+    var text = serialize();
+    if (dirHandle) {
+      try {
+        var p = await dirHandle.queryPermission({ mode: 'readwrite' });
+        if (p !== 'granted') p = await dirHandle.requestPermission({ mode: 'readwrite' });
+        if (p === 'granted') {
+          var fh = await dirHandle.getFileHandle('content.js', { create: true });
+          var w = await fh.createWritable(); await w.write(text); await w.close();
+          baseline = text; dirty = false; try { localStorage.removeItem('kn-draft'); } catch (e) {}
+          setStatus('All saved', 'ok'); toast('Saved to your folder. Refresh your website tab to see it.'); return;
+        }
+      } catch (e) { console.warn(e); }
+    }
+    download(text);
+    setStatus('Downloaded', 'warn');
+    toast(hasFS ? 'Downloaded content.js. Tip: press Connect folder once to save straight into your folder next time.' : 'Downloaded content.js. Put it in your portfolio folder and replace the old one.');
+  }
+  function discard() {
+    if (dirty && !confirm('Discard all unsaved changes?')) return;
+    S = normalize(clone(SAVED)); try { localStorage.removeItem('kn-draft'); } catch (e) {}
+    buildForm(); baseline = serialize(); changed(); sendPreview();
+  }
+  $('#save').addEventListener('click', save);
+  $('#copy').addEventListener('click', downloadCopy);
+  connectBtn.addEventListener('click', connect);
+  document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* preview controls */
+  $('#pvToggle').addEventListener('click', function () {
+    var on = document.body.classList.toggle('show-preview'); this.textContent = on ? 'Edit' : 'Preview'; if (on) sendPreview();
+  });
+  $('#dPc').addEventListener('click', function () { $('#pvWrap').classList.remove('phone'); });
+  $('#dPhone').addEventListener('click', function () { $('#pvWrap').classList.add('phone'); });
+
+  /* ---------- start ---------- */
+  buildForm(); paintConnect();
+  setStatus('All saved', 'ok');
+  try {
+    var draft = localStorage.getItem('kn-draft');
+    if (draft && draft !== JSON.stringify(S)) {
+      S = normalize(JSON.parse(draft)); buildForm();
+      var bn = el('div', { class: 'banner' }, el('span', { text: 'Your unsaved changes from last time were restored.' }),
+        button('Discard them', function () { bn.remove(); discard(); }));
+      $('#editor').prepend(bn); changed();
+    }
+  } catch (e) {}
+  if (hasFS) { idb.get('dir').then(function (h) { if (h) { dirHandle = h; paintConnect(); } }).catch(function () {}); }
+})();
+</script>
+</body>
+</html>
