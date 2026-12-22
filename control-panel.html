@@ -483,6 +483,7 @@ details.card[open]>summary{border-bottom:1px solid var(--line)}
     } catch (e) { /* cancelled */ }
   }
   async function save() {
+    if (HOSTED) { return publish(); }
     var text = serialize();
     if (dirHandle) {
       try {
@@ -611,6 +612,7 @@ details.card[open]>summary{border-bottom:1px solid var(--line)}
   }
   $('#publish').addEventListener('click', publish);
   if (DEMO) $('#publish').hidden = true;
+  var HOSTED = /^https?:$/.test(location.protocol) && !DEMO;
 
   /* preview controls */
   $('#pvToggle').addEventListener('click', function () {
@@ -621,6 +623,10 @@ details.card[open]>summary{border-bottom:1px solid var(--line)}
 
   /* ---------- start ---------- */
   buildForm(); paintConnect();
+  if (HOSTED) {
+    ['#save', '#copy', '#connect'].forEach(function (s) { $(s).hidden = true; });
+    var pb = $('#publish'); pb.removeAttribute('style'); pb.classList.add('primary');
+  }
   setStatus('All saved', 'ok');
   try {
     var draft = localStorage.getItem('kn-draft');
