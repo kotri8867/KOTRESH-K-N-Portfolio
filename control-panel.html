@@ -100,6 +100,7 @@ details.card[open]>summary{border-bottom:1px solid var(--line)}
   <button class="b small only-narrow" id="pvToggle" type="button">Preview</button>
   <button class="b small" id="connect" type="button" hidden>Connect folder</button>
   <button class="b small" id="copy" type="button">Download copy</button>
+  <button class="b" id="publish" type="button" style="border-color:var(--accent);color:var(--accent)">Publish to website</button>
   <button class="b primary" id="save" type="button">Save changes</button>
 </div>
 
@@ -336,6 +337,7 @@ details.card[open]>summary{border-bottom:1px solid var(--line)}
       'Change anything below and the preview updates at once. Press Save changes when you are happy. ',
       'Text in [square brackets] is a placeholder and shows in yellow: replace it and remove the brackets.')));
 
+    if (!DEMO) ed.append(publishCard());
     ed.append(card('Name, photo and top of page', true,
       field('Your name', ['name'], { hint: 'Shown in the big heading, the top-left logo and the footer.' }),
       field('Initials (shown when there is no photo)', ['initials']),
@@ -509,6 +511,107 @@ details.card[open]>summary{border-bottom:1px solid var(--line)}
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } });
   window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+
+  /* ---------- publish to GitHub (Vercel then updates the live site) ---------- */
+  var DEMO = !!window.KN_DEMO, GH_KEY = 'kn-gh';
+  function ghLoad() {
+    var c = { owner: 'kotri8867', repo: 'KOTRESH-K-N-Portfolio', branch: 'main', path: 'content.js', token: '', remember: false };
+    try { Object.assign(c, JSON.parse(localStorage.getItem(GH_KEY) || '{}')); } catch (e) {}
+    try { var t = sessionStorage.getItem(GH_KEY + '-t'); if (t) c.token = t; } catch (e) {}
+    return c;
+  }
+  var gh = ghLoad();
+  function ghSave() {
+    try {
+      var keep = Object.assign({}, gh); if (!gh.remember) keep.token = '';
+      localStorage.setItem(GH_KEY, JSON.stringify(keep));
+      if (gh.token && !gh.remember) sessionStorage.setItem(GH_KEY + '-t', gh.token); else sessionStorage.removeItem(GH_KEY + '-t');
+    } catch (e) {}
+  }
+  function ghField(label, key, type, hint) {
+    var id = 'g' + (++uid), inp = el('input', { id: id, type: type || 'text', autocomplete: 'off', spellcheck: 'false' });
+    inp.value = gh[key] || '';
+    inp.addEventListener('input', function () { gh[key] = inp.value.trim(); ghSave(); });
+    return wrapField(label, inp, hint, id);
+  }
+  function b64(text) {
+    var bytes = new TextEncoder().encode(text), bin = '';
+    for (var i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function ghHeaders() { return { 'Authorization': 'Bearer ' + gh.token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }; }
+  function ghBase() { return 'https://api.github.com/repos/' + encodeURIComponent(gh.owner) + '/' + encodeURIComponent(gh.repo); }
+  async function ghError(r) {
+    var m = ''; try { m = (await r.json()).message || ''; } catch (e) {}
+    if (r.status === 401) return 'GitHub did not accept the token. It may be wrong or expired. Make a new one and paste it again.';
+    if (r.status === 403) return 'GitHub refused. Check the token has Contents: Read and write on this repository. ' + m;
+    if (r.status === 404) return 'GitHub could not find ' + gh.owner + '/' + gh.repo + ' (branch ' + gh.branch + '). Check the names, and that the token has access to this repository.';
+    if (r.status === 409 || r.status === 422) return 'GitHub says the file changed in the meantime. Press Publish again. ' + m;
+    return 'GitHub error ' + r.status + '. ' + m;
+  }
+  function needSetup() {
+    if (gh.token && gh.owner && gh.repo) return false;
+    var d = $('#publish-card'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (document.body.classList.contains('show-preview')) $('#pvToggle').click();
+    toast('Fill in the "Publish to website" box first (you only do this once).'); return true;
+  }
+  async function testConn() {
+    if (needSetup()) return;
+    try {
+      var r = await fetch(ghBase(), { headers: ghHeaders() });
+      if (!r.ok) { toast(await ghError(r)); return; }
+      var j = await r.json();
+      toast(j.permissions && j.permissions.push === false ? 'Connected, but this token can only read. Give it Contents: Read and write.' : 'Connected to ' + j.full_name + '. You can publish now.');
+    } catch (e) { toast('Could not reach GitHub. Check your internet connection.'); }
+  }
+  async function publish() {
+    if (DEMO) { toast('Publishing works from control-panel.html on your PC or your website, not from this preview.'); return; }
+    if (needSetup()) return;
+    var text = serialize(), btn = $('#publish');
+    btn.disabled = true; setStatus('Publishing...', 'warn');
+    try {
+      var path = (gh.path || 'content.js').replace(/^\/+/, '');
+      var lr = await fetch(ghBase() + '/contents?ref=' + encodeURIComponent(gh.branch || 'main'), { headers: ghHeaders() });
+      if (!lr.ok) throw new Error(await ghError(lr));
+      var list = await lr.json(), f = (Array.isArray(list) ? list : []).filter(function (x) { return x.name === path; })[0];
+      var body = { message: 'Update content from control panel', content: b64(text), branch: gh.branch || 'main' };
+      if (f) body.sha = f.sha;
+      var pr = await fetch(ghBase() + '/contents/' + path.split('/').map(encodeURIComponent).join('/'), { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHeaders()), body: JSON.stringify(body) });
+      if (!pr.ok) throw new Error(await ghError(pr));
+      baseline = text; dirty = false; setStatus('Published', 'ok');
+      toast('Published to GitHub. Vercel updates your live site in about a minute.');
+      if (dirHandle) { try { var fh = await dirHandle.getFileHandle('content.js', { create: true }); var w = await fh.createWritable(); await w.write(text); await w.close(); } catch (e) {} }
+    } catch (e) {
+      setStatus('Publish failed', 'warn');
+      toast(e instanceof TypeError ? 'Could not reach GitHub. Check your internet connection.' : e.message);
+    } finally { btn.disabled = false; }
+  }
+  function publishCard() {
+    var d = card('Publish to website (GitHub and Vercel)', false,
+      el('p', { class: 'msg', text: 'This sends your changes straight to your website. Do the setup once, then just press Publish to website at the top.' }),
+      el('div', { class: 'item' },
+        el('strong', { text: 'One-time setup: make a token' }),
+        el('ol', { style: 'margin:0;padding-left:20px;font-size:14px;line-height:1.6' },
+          el('li', { text: 'On GitHub click your photo, then Settings, then Developer settings, then Personal access tokens, then Fine-grained tokens, then Generate new token.' }),
+          el('li', { text: 'Name it "portfolio panel". Set an expiry, for example 90 days.' }),
+          el('li', { text: 'Repository access: Only select repositories, then choose your portfolio repository.' }),
+          el('li', { text: 'Repository permissions: Contents, then Read and write. Leave everything else off.' }),
+          el('li', { text: 'Click Generate token, copy it, and paste it below. Never share it with anyone, including in chat.' }))),
+      ghField('GitHub username', 'owner'), ghField('Repository name', 'repo'), ghField('Branch', 'branch', 'text', 'Usually main.'),
+      ghField('File to update', 'path', 'text', 'Leave as content.js.'),
+      ghField('Token', 'token', 'password', 'Stays in this browser only and is sent only to GitHub.'),
+      (function () {
+        var id = 'g' + (++uid), cb = el('input', { id: id, type: 'checkbox' }); cb.checked = !!gh.remember;
+        cb.addEventListener('change', function () { gh.remember = cb.checked; ghSave(); });
+        return el('div', { class: 'field' }, el('label', { class: 'check', 'for': id }, cb, el('span', { text: 'Remember the token on this device' })),
+          el('p', { class: 'hint', text: 'Tick this only on your own computer or phone. Leave it off on a shared device.' }));
+      })(),
+      el('div', { class: 'btnrow' }, button('Test connection', testConn), button('Publish to website', publish, 'primary')));
+    d.id = 'publish-card'; return d;
+  }
+  $('#publish').addEventListener('click', publish);
+  if (DEMO) $('#publish').hidden = true;
+
   /* preview controls */
   $('#pvToggle').addEventListener('click', function () {
     var on = document.body.classList.toggle('show-preview'); this.textContent = on ? 'Edit' : 'Preview'; if (on) sendPreview();
@@ -523,7 +626,7 @@ details.card[open]>summary{border-bottom:1px solid var(--line)}
     var draft = localStorage.getItem('kn-draft');
     if (draft && draft !== JSON.stringify(S)) {
       S = normalize(JSON.parse(draft)); buildForm();
-      var bn = el('div', { class: 'banner' }, el('span', { text: 'Your unsaved changes from last time were restored.' }),
+      var bn = el('div', { class: 'banner' }, el('span', { text: 'Your latest edits from last time were restored. If you already published them, your site may still be updating.' }),
         button('Discard them', function () { bn.remove(); discard(); }));
       $('#editor').prepend(bn); changed();
     }

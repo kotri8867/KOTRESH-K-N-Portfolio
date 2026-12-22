@@ -26,6 +26,22 @@ WHAT YOU CAN CHANGE IN THE PANEL
   - Animations on or off, light/dark switch, page title and link preview text
   - Your own CSS for anything else
 
+PUBLISH STRAIGHT TO YOUR LIVE WEBSITE (GitHub + Vercel)
+  The "Publish to website" button sends your changes to your GitHub repository.
+  Vercel then updates the live website by itself in about a minute.
+  One-time setup, inside the panel (open the "Publish to website" box):
+    1. GitHub: your photo > Settings > Developer settings > Personal access tokens
+       > Fine-grained tokens > Generate new token.
+    2. Repository access: Only select repositories > your portfolio repository.
+    3. Permissions > Repository permissions > Contents: Read and write.
+    4. Generate, copy the token, paste it into the panel, press Test connection.
+  After that: edit, then press "Publish to website". That is all.
+  Keep the token private. Tick "Remember the token" only on your own device.
+  If it stops working, the token has expired: make a new one and paste it again.
+  Tip: if control-panel.html is also in your repository, you can open
+  yourwebsite.vercel.app/control-panel.html on any device (even your phone),
+  paste the token there once, and edit and publish from anywhere.
+
 PLACEHOLDERS
   Text in [square brackets] is a placeholder and shows in yellow.
   Replace it and delete the brackets. When all is done, switch off
